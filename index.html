@@ -65,7 +65,12 @@ var tt;function toast(t){var e=document.getElementById('seltoast');e.textContent
 function st(){var e=document.getElementById('selst');e.className=live?'on':'off';e.textContent=live?'공용 목록 · 실시간 연결됨':(arcOk?'공용 목록 · 실시간 연결 끊김(보관분만 표시)':'공용 목록 연결 중')}
 function send(p,on,d,c){var e={n:rid(),t:'sel',p:p,on:on?1:0,d:d,ts:Date.now()/1000};if(on)e.c=c||{};add(e);rebuild();
   var b={n:e.n,t:'sel',p:p,on:e.on,d:d};if(on)b.c=e.c;
-  fetch('https://ntfy.sh/'+NT,{method:'POST',body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw 0}).catch(function(){delete SEEN[e.n];EV=EV.filter(function(x){return x.n!==e.n});rebuild();toast('저장하지 못했습니다. 네트워크를 확인한 뒤 다시 눌러 주세요.')})}
+  return post(b).then(function(){return true},function(){qadd(b);toast('공용 목록에 아직 올리지 못했습니다. 이 브라우저에 보관했다가 다음에 열 때 다시 올립니다.');return false})}
+/* 2026-12-10: 올리지 못한 기록은 이 브라우저(kai_sel_q)에 쌓아 두고 다음에 열 때 다시 올림 */
+function post(b){return fetch('https://ntfy.sh/'+NT,{method:'POST',body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw 0})}
+function qget(){try{return JSON.parse(localStorage.getItem('kai_sel_q')||'[]')}catch(x){return[]}}
+function qadd(b){try{var q=qget();q.push(b);localStorage.setItem('kai_sel_q',JSON.stringify(q))}catch(x){}}
+function qflush(){var q=qget();if(!q.length)return;localStorage.setItem('kai_sel_q','[]');q.forEach(function(b){b.ts=b.ts||Date.now()/1000;post(b).catch(function(){qadd(b)})})}
 document.querySelectorAll('.pn table').forEach(function(t){
   if(t.id==='selt')return;
   var h=t.querySelector('thead tr');if(h){var th=document.createElement('th');th.className='sel';th.textContent='선택';h.insertBefore(th,h.firstChild)}
@@ -111,8 +116,12 @@ document.getElementById('selcsv').addEventListener('click',function(){var L=wind
   var s='﻿'+[H].concat(R).map(function(r){return r.map(function(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\r\n');
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download='KAI_선택차량.csv';document.body.appendChild(a);a.click();a.remove()});
 /* 이 브라우저에만 남아 있던 이전 선택(kai_sel_v2)은 공용 목록이 비어 있지 않은 차만 한 번 올림 */
-function migrate(){try{if(localStorage.getItem('kai_sel_mig'))return;var L=JSON.parse(localStorage.getItem('kai_sel_v2')||'{}'),n=0;
-  Object.keys(L).forEach(function(p){if(!M[p]&&L[p]&&L[p].d){send(p,1,L[p].d,D[p]||L[p].c||{});n++}});localStorage.setItem('kai_sel_mig','1');if(n)toast('이 브라우저에 있던 선택 '+n+'대를 공용 목록에 올렸습니다.')}catch(e){}}
+function migrate(){try{qflush();if(localStorage.getItem('kai_sel_mig2'))return;var L={};
+  try{L=JSON.parse(localStorage.getItem('kai_sel_v2')||'{}')}catch(x){}
+  try{var V1=JSON.parse(localStorage.getItem('kai_sel_v1')||'[]');(Array.isArray(V1)?V1:Object.keys(V1)).forEach(function(p){if(typeof p==='string'&&!L[p])L[p]={d:today(),c:{}}})}catch(x){}
+  var P=[];Object.keys(L).forEach(function(p){if(!M[p]&&L[p]){P.push(send(p,1,L[p].d||today(),D[p]||L[p].c||{}))}});
+  if(!P.length){localStorage.setItem('kai_sel_mig2','1');return}
+  Promise.all(P).then(function(r){var ok=r.filter(Boolean).length;localStorage.setItem('kai_sel_mig2','1');toast('이 브라우저에 있던 선택 '+ok+'대를 공용 목록에 올렸습니다.')})}catch(e){}}
 var ready=0;function go(){if(ready)return;ready=1;rebuild();migrate()}
 fetch(ARC+'?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ev)j.ev.forEach(add);arcOk=1;st();rebuild()}).catch(function(){arcOk=1;st()}).then(function(){setTimeout(go,2500)});
 try{var es=new EventSource('https://ntfy.sh/'+NT+'/sse?since=12h');es.onopen=function(){live=1;st()};es.onerror=function(){live=0;st()};
