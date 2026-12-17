@@ -64,15 +64,17 @@ function add(e){if(!e||!e.n||SEEN[e.n])return 0;if(e.t==='snap'&&Array.isArray(e
 function cardOf(p){if(D[p])return D[p];if(M[p]&&M[p].c)return M[p].c;for(var i=EV.length-1;i>=0;i--){var e=EV[i];if(e.p===p&&e.on&&e.c)return e.c}return {}}
 function keys(){return Object.keys(M).sort(function(a,b){return M[a].d<M[b].d?-1:M[a].d>M[b].d?1:(a<b?-1:1)})}
 var tt;function toast(t){var e=document.getElementById('seltoast');e.textContent=t;e.style.display='block';e.classList.remove('up');void e.offsetWidth;e.classList.add('up');clearTimeout(tt);tt=setTimeout(function(){e.style.display='none'},2200)}
-function st(){var e=document.getElementById('selst');e.className=live?'on':'off';e.textContent=live?'공용 목록 · 실시간 연결됨':(arcOk?'공용 목록 · 실시간 연결 끊김(보관분만 표시)':'공용 목록 연결 중')}
+function st(){var e=document.getElementById('selst'),q=qget().length;if(q){e.className='off';e.textContent='공용 목록에 아직 못 올린 기록 '+q+'건 · 20초마다 자동으로 다시 보내는 중';return}e.className=live?'on':'off';e.textContent=live?'공용 목록 · 실시간 연결됨':(arcOk?'공용 목록 · 실시간 연결 끊김(보관분만 표시)':'공용 목록 연결 중')}
 function send(p,on,d,c){var e={n:rid(),t:'sel',p:p,on:on?1:0,d:d,ts:Date.now()/1000};if(on)e.c=c||{};add(e);rebuild();
   var b={n:e.n,t:'sel',p:p,on:e.on,d:d};if(on)b.c=e.c;
-  return post(b).then(function(){return true},function(){qadd(b);toast('공용 목록에 아직 올리지 못했습니다. 이 브라우저에 보관했다가 다음에 열 때 다시 올립니다.');return false})}
+  return post(b).then(function(){return true},function(){qadd(b);toast('공용 목록에 아직 올리지 못했습니다(중계 서버 혼잡). 이 브라우저에 보관했다가 20초마다 자동으로 다시 보냅니다.');st();return false})}
 /* 2026-12-10: 올리지 못한 기록은 이 브라우저(kai_sel_q)에 쌓아 두고 다음에 열 때 다시 올림 */
 function post(b){return fetch('https://ntfy.sh/'+NT,{method:'POST',body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw 0})}
 function qget(){try{return JSON.parse(localStorage.getItem('kai_sel_q')||'[]')}catch(x){return[]}}
 function qadd(b){try{var q=qget();q.push(b);localStorage.setItem('kai_sel_q',JSON.stringify(q))}catch(x){}}
-function qflush(){var q=qget();if(!q.length)return;localStorage.setItem('kai_sel_q','[]');q.forEach(function(b){b.ts=b.ts||Date.now()/1000;post(b).catch(function(){qadd(b)})})}
+var qbusy=0;function qflush(){var q=qget();if(!q.length||qbusy)return;qbusy=1;var i=0;(function nx(){if(i>=q.length){localStorage.setItem('kai_sel_q','[]');qbusy=0;st();return}post(q[i]).then(function(){i++;localStorage.setItem('kai_sel_q',JSON.stringify(q.slice(i)));st();setTimeout(nx,1500)},function(){qbusy=0;st()})})()}
+/* 2026-12-17: 중계 서버(ntfy) 혼잡(429)으로 저장 · 해제가 빠진 일이 있어 20초마다 다시 보냄. 열 때는 보관 중인 기록을 화면에 먼저 반영 */
+setInterval(qflush,2e4);
 document.querySelectorAll('.pn table').forEach(function(t){
   if(t.id==='selt'||t.classList.contains('nosel'))return;   /* 2026-12-17: 진행 단계 표처럼 차량 목록이 아닌 표는 선택 칸 없음 */
   var h=t.querySelector('thead tr');if(h){var th=document.createElement('th');th.className='sel';th.textContent='선택';h.insertBefore(th,h.firstChild)}
@@ -85,10 +87,10 @@ function snaps(){var e=document.getElementById('selsv');if(!e)return;e.innerHTML
 function dlab(d){var t=new Date(d+'T00:00:00Z');return md(d)+'('+'일월화수목금토'[t.getUTCDay()]+')'}
 function chips(){var ms={},ws={},ds={};keys().forEach(function(p){var w=wed(M[p].d),m=w.slice(0,7);ms[m]=(ms[m]||0)+1;if(FM===m)ws[w]=(ws[w]||0)+1;if((FM==='all'||FM===m)&&(FW==='all'||FW===w))ds[M[p].d]=(ds[M[p].d]||0)+1});
   if(FM!=='all'&&!ms[FM]){FM='all';FW='all'}if(FW!=='all'&&!ws[FW])FW='all';if(FD!=='all'&&!ds[FD])FD='all';var dk=Object.keys(ds).sort();
-  document.getElementById('seld').innerHTML=dk.length?'<b>체크한 날짜</b><button type="button" data-d="all" class="'+(FD==='all'?'on':'')+'">모든 날짜</button>'+dk.map(function(d){return '<button type="button" data-d="'+d+'" class="'+(FD===d?'on':'')+'">'+dlab(d)+' '+f(ds[d])+'대</button>'}).join(''):'';
+  document.getElementById('seld').innerHTML=dk.length?'<button type="button" data-d="all" class="'+(FD==='all'?'on':'')+'">모든 날짜</button>'+dk.map(function(d){return '<button type="button" data-d="'+d+'" class="'+(FD===d?'on':'')+'">'+dlab(d)+' '+f(ds[d])+'대</button>'}).join(''):'';
   var mk=Object.keys(ms).sort(),wk=Object.keys(ws).sort();
-  document.getElementById('selm').innerHTML=mk.length?'<b>체크한 달</b><button type="button" data-m="all" class="'+(FM==='all'?'on':'')+'">전체 '+f(keys().length)+'대</button>'+mk.map(function(m){return '<button type="button" data-m="'+m+'" class="'+(FM===m?'on':'')+'">'+mlab(m)+' '+f(ms[m])+'대</button>'}).join(''):'';
-  document.getElementById('selw').innerHTML=FM!=='all'&&wk.length?'<b>체크한 주</b><button type="button" data-w="all" class="'+(FW==='all'?'on':'')+'">'+mlab(FM).split(' ')[1]+' 전체</button>'+wk.map(function(w){return '<button type="button" data-w="'+w+'" class="'+(FW===w?'on':'')+'">'+wlab(w)+' '+f(ws[w])+'대</button>'}).join(''):''}
+  document.getElementById('selm').innerHTML=mk.length?'<button type="button" data-m="all" class="'+(FM==='all'?'on':'')+'">전체 '+f(keys().length)+'대</button>'+mk.map(function(m){return '<button type="button" data-m="'+m+'" class="'+(FM===m?'on':'')+'">'+mlab(m)+' '+f(ms[m])+'대</button>'}).join(''):'';
+  document.getElementById('selw').innerHTML=FM!=='all'&&wk.length?'<button type="button" data-w="all" class="'+(FW==='all'?'on':'')+'">'+mlab(FM).split(' ')[1]+' 전체</button>'+wk.map(function(w){return '<button type="button" data-w="'+w+'" class="'+(FW===w?'on':'')+'">'+wlab(w)+' '+f(ws[w])+'대</button>'}).join(''):''}
 function sync(){
   var td=today(),L=keys();
   document.querySelectorAll('input[data-p]').forEach(function(i){var p=i.getAttribute('data-p'),on=!!M[p];i.checked=on;var tr=i.closest('tr');
@@ -117,7 +119,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   if(b.dataset.sv!=null){SV=b.dataset.sv||null;return sync()}
   if(b.dataset.m){FM=b.dataset.m;FW='all';FD='all'}else if(b.dataset.w){FW=b.dataset.w;FD='all'}else if(b.dataset.d)FD=b.dataset.d;sync()});
 document.getElementById('selclr').addEventListener('click',function(){var L=window.__selV||[];if(!L.length||!confirm('지금 보이는 '+L.length+'대의 체크를 모두 해제할까요? 해제한 차는 모든 사람의 화면에서 목록으로 돌아갑니다.'))return;L.forEach(function(p){if(M[p])send(p,0,M[p].d)})});
-document.getElementById('selsave').addEventListener('click',function(){var L=keys();if(!L.length){toast('저장할 선택 차량이 없습니다.');return}var e={n:rid(),t:'snap',d:today(),ts:Date.now()/1000,ps:L.map(function(p){return [p,M[p].d]})};add(e);SV=e.n;sync();post(e).catch(function(){qadd(e)});toast(md(e.d)+' · 선택 차량 '+L.length+'대를 저장했습니다.')});
+document.getElementById('selsave').addEventListener('click',function(){var L=keys();if(!L.length){toast('저장할 선택 차량이 없습니다.');return}var e={n:rid(),t:'snap',d:today(),ts:Date.now()/1000,ps:L.map(function(p){return [p,M[p].d]})};add(e);SV=e.n;sync();post(e).then(function(){toast(md(e.d)+' · 선택 차량 '+L.length+'대를 저장했습니다.')},function(){qadd(e);st();toast('저장 기록을 아직 공용 목록에 올리지 못했습니다(중계 서버 혼잡). 20초마다 자동으로 다시 보냅니다.')})});
 document.getElementById('selcsv').addEventListener('click',function(){var L=window.__selV||[];if(!L.length)return;
   var H=['순서','체크한 날짜','주차','모델명','차명','차량번호','연식','주행거리(km)','사고 유무','출처','재고 소유주','유찰 횟수(회)','기준가 구분','기준가(만원)','스타팅 프라이스(만원)','수출 낙찰가 중앙값(만원)','범위 하단(만원)','범위 상단(만원)','낙찰 가능성(%)','비교 대수(대)'];
   var R=L.map(function(p,k){var c=D[p]||M[p].c||{};return[k+1,M[p].d,wlab(wed(M[p].d)),c.m,c.nm,p,c.y,c.km,c.a,c.s,c.o,c.f,c.bl,c.b,c.st,c.md,c.lo,c.hi,c.p!=null?Number(c.p).toFixed(1):'',c.n]});
@@ -130,7 +132,7 @@ function migrate(){try{qflush();if(localStorage.getItem('kai_sel_mig2'))return;v
   var P=[];Object.keys(L).forEach(function(p){if(!M[p]&&L[p]){P.push(send(p,1,L[p].d||today(),D[p]||L[p].c||{}))}});
   if(!P.length){localStorage.setItem('kai_sel_mig2','1');return}
   Promise.all(P).then(function(r){var ok=r.filter(Boolean).length;localStorage.setItem('kai_sel_mig2','1');toast('이 브라우저에 있던 선택 '+ok+'대를 공용 목록에 올렸습니다.')})}catch(e){}}
-var ready=0;function go(){if(ready)return;ready=1;rebuild();migrate()}
+var ready=0;function go(){if(ready)return;ready=1;qget().forEach(function(b){var e=JSON.parse(JSON.stringify(b));e.ts=e.ts||Date.now()/1000;add(e)});rebuild();st();migrate()}
 fetch(ARC+'?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.ev)j.ev.forEach(add);arcOk=1;st();rebuild()}).catch(function(){arcOk=1;st()}).then(function(){setTimeout(go,2500)});
 try{var es=new EventSource('https://ntfy.sh/'+NT+'/sse?since=12h');es.onopen=function(){live=1;st()};es.onerror=function(){live=0;st()};
   es.onmessage=function(m){try{var x=JSON.parse(m.data),e=JSON.parse(x.message);e.ts=x.time;if(add(e))rebuild()}catch(_){}}}catch(_){}
