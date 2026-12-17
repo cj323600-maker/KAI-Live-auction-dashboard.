@@ -69,7 +69,8 @@ function send(p,on,d,c){var e={n:rid(),t:'sel',p:p,on:on?1:0,d:d,ts:Date.now()/1
   var b={n:e.n,t:'sel',p:p,on:e.on,d:d};if(on)b.c=e.c;
   return post(b).then(function(){return true},function(){qadd(b);toast('공용 목록에 아직 올리지 못했습니다(중계 서버 혼잡). 이 브라우저에 보관했다가 20초마다 자동으로 다시 보냅니다.');st();return false})}
 /* 2026-12-10: 올리지 못한 기록은 이 브라우저(kai_sel_q)에 쌓아 두고 다음에 열 때 다시 올림 */
-function post(b){return fetch('https://ntfy.sh/'+NT,{method:'POST',body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw 0})}
+var RLY='https://red-smoke-b900.cj323600.workers.dev/';function rpost(topic,msg){return fetch(RLY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'relay',topic:topic,msg:msg})}).then(function(r){if(!r.ok)throw 0}).catch(function(){return fetch('https://ntfy.sh/'+topic,{method:'POST',body:msg}).then(function(r){if(!r.ok)throw 0})})}   /* 2026-12-17: 회사 IP가 ntfy 하루 한도(IP당 250건)를 넘어도 올라가게 중계 서버를 먼저 거치고, 안 되면 바로 보냄 */
+function post(b){return rpost(NT,JSON.stringify(b))}
 function qget(){try{return JSON.parse(localStorage.getItem('kai_sel_q')||'[]')}catch(x){return[]}}
 function qadd(b){try{var q=qget();q.push(b);localStorage.setItem('kai_sel_q',JSON.stringify(q))}catch(x){}}
 var qbusy=0;function qflush(){var q=qget();if(!q.length||qbusy)return;qbusy=1;var i=0;(function nx(){if(i>=q.length){localStorage.setItem('kai_sel_q','[]');qbusy=0;st();return}post(q[i]).then(function(){i++;localStorage.setItem('kai_sel_q',JSON.stringify(q.slice(i)));st();setTimeout(nx,1500)},function(){qbusy=0;st()})})()}
