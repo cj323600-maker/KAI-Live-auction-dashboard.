@@ -64,13 +64,15 @@ var DEL={};function add(e){if(!e||!e.n||SEEN[e.n])return 0;if(e.t==='snapdel'&&e
 function cardOf(p){if(D[p])return D[p];if(M[p]&&M[p].c)return M[p].c;for(var i=EV.length-1;i>=0;i--){var e=EV[i];if(e.p===p&&e.on&&e.c)return e.c}return {}}
 function keys(){return Object.keys(M).sort(function(a,b){return M[a].d<M[b].d?-1:M[a].d>M[b].d?1:(a<b?-1:1)})}
 var tt;function toast(t){var e=document.getElementById('seltoast');e.textContent=t;e.style.display='block';e.classList.remove('up');void e.offsetWidth;e.classList.add('up');clearTimeout(tt);tt=setTimeout(function(){e.style.display='none'},2200)}
-function st(){var e=document.getElementById('selst'),q=qget().length;if(q){e.className='off';e.textContent='공용 목록에 아직 못 올린 기록 '+q+'건 · 20초마다 자동으로 다시 보내는 중';return}e.className=(live||pOk)?'on':'off';e.textContent=live?'공용 목록 · 실시간 연결됨':(pOk?'공용 목록 · 15초마다 갱신':(arcOk?'공용 목록 · 실시간 연결 끊김(보관분만 표시)':'공용 목록 연결 중'))}
+function st(){var e=document.getElementById('selst'),q=qget().length;if(q){e.className='off';e.textContent='공용 목록에 아직 못 올린 기록 '+q+'건 · 20초마다 자동으로 다시 보내는 중';return}e.className=(wOk||live||pOk)?'on':'off';e.textContent=wOk?'공용 목록 · 저장소 연결됨(15초마다 갱신)':live?'공용 목록 · 실시간 연결됨':(pOk?'공용 목록 · 15초마다 갱신':(arcOk?'공용 목록 · 실시간 연결 끊김(보관분만 표시)':'공용 목록 연결 중'))}
 function send(p,on,d,c){var e={n:rid(),t:'sel',p:p,on:on?1:0,d:d,ts:Date.now()/1000};if(on)e.c=c||{};add(e);rebuild();
   var b={n:e.n,t:'sel',p:p,on:e.on,d:d};if(on)b.c=e.c;
   return post(b).then(function(){return true},function(){qadd(b);toast('공용 목록에 아직 올리지 못했습니다(중계 서버 혼잡). 이 브라우저에 보관했다가 20초마다 자동으로 다시 보냅니다.');st();return false})}
 /* 2026-12-10: 올리지 못한 기록은 이 브라우저(kai_sel_q)에 쌓아 두고 다음에 열 때 다시 올림 */
-var RLY='https://red-smoke-b900.cj323600.workers.dev/';function rpost(topic,msg){return fetch(RLY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'relay',topic:topic,msg:msg})}).then(function(r){if(!r.ok)throw 0}).catch(function(){return fetch('https://ntfy.sh/'+topic,{method:'POST',body:msg}).then(function(r){if(!r.ok)throw 0})})}   /* 2026-12-17: 회사 IP가 ntfy 하루 한도(IP당 250건)를 넘어도 올라가게 중계 서버를 먼저 거치고, 안 되면 바로 보냄 */
-function post(b){return rpost(NT,JSON.stringify(b))}
+var RLY='https://red-smoke-b900.cj323600.workers.dev/';function putW(ch,o){return fetch(RLY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'put',ch:ch,ev:o})}).then(function(r){if(!r.ok)throw 0})}
+function getW(ch){return fetch(RLY+'?ch='+ch+'&since=0&_='+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){return j.ev||[]})}
+/* 2026-12-17: ntfy는 회사 IP · Cloudflare IP 모두 하루 보내기 한도(429)에 걸려, 기록은 중계 서버의 저장소(Cloudflare KV)에 먼저 보관하고 안 되면 ntfy로 바로 보냄. 읽기도 저장소를 15초마다 */
+function post(b){return putW('kai_sel',b).catch(function(){return fetch('https://ntfy.sh/'+NT,{method:'POST',body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw 0})})}
 function qget(){try{return JSON.parse(localStorage.getItem('kai_sel_q')||'[]')}catch(x){return[]}}
 function qadd(b){try{var q=qget();q.push(b);localStorage.setItem('kai_sel_q',JSON.stringify(q))}catch(x){}}
 var qbusy=0;function qflush(){var q=qget();if(!q.length||qbusy)return;qbusy=1;var i=0;(function nx(){if(i>=q.length){localStorage.setItem('kai_sel_q','[]');qbusy=0;st();return}post(q[i]).then(function(){i++;localStorage.setItem('kai_sel_q',JSON.stringify(q.slice(i)));st();setTimeout(nx,1500)},function(){qbusy=0;st()})})()}
@@ -144,8 +146,10 @@ try{var es=new EventSource('https://ntfy.sh/'+NT+'/sse?since=12h');es.onopen=fun
 function pollNt(){return fetch('https://ntfy.sh/'+NT+'/json?poll=1&since=12h&_='+Date.now()).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){var k=0;t.split('\n').forEach(function(l){if(!l)return;try{var x=JSON.parse(l);if(x.event!=='message')return;var e=JSON.parse(x.message);e.ts=x.time;k+=add(e)}catch(_){}});pOk=1;if(k)rebuild();st()}).catch(function(){})}
 function pullArc(){return fetch(ARC+'?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){var k=0;if(j&&j.ev)j.ev.forEach(function(e){k+=add(e)});if(k)rebuild()}).catch(function(){})}
 var pOk=0,lastP=0;function tick(){var n=Date.now();if(document.hidden||live)return;if(n-lastP>=15e3){lastP=n;pollNt()}}   /* 실시간 연결이 살아 있으면 직접 읽지 않음(중계 서버 혼잡 방지) */
+function pollW(){return getW('kai_sel').then(function(L){var k=0;L.forEach(function(e){k+=add(e)});wOk=1;if(k)rebuild();st()}).catch(function(){})}var wOk=0,lastW=0;
+setInterval(function(){if(!document.hidden&&Date.now()-lastW>=15e3){lastW=Date.now();pollW()}},5e3);pollW();
 setInterval(tick,5e3);setInterval(pullArc,6e4);pollNt();
-document.addEventListener('visibilitychange',function(){if(!document.hidden){lastP=Date.now();pollNt();pullArc()}});
-addEventListener('focus',function(){lastP=Date.now();pollNt()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){lastP=Date.now();lastW=Date.now();pollNt();pollW();pullArc()}});
+addEventListener('focus',function(){lastP=Date.now();lastW=Date.now();pollNt();pollW()});
 st();sync();
 })();</script></body></html>
