@@ -184,7 +184,7 @@ function lists(){var A=(window.__selSN||[]).slice(),M=window.__selM?window.__sel
 function rv(p){var h=((window.__selRH||{})[SG]||{})[p],M=window.__selM?window.__selM():{};return h&&!(SG==='cur'&&M[p]&&M[p].ts>h.ts)?h.v:''}
 function draw(){var SN=lists(),R=window.__selR||{},C=window.__selC;if(!C)return;
  if(!SN.length){$('resk').innerHTML='';$('resb').innerHTML='<tr><td colspan="14">저장한 선택 차량 목록이 없습니다.</td></tr>';return}
- if(!SG||!SN.some(function(s){return s.n===SG}))SG=(SN.filter(function(s){return !s.cur}).sort(function(a,b){return b.ts-a.ts})[0]||SN[0]).n;
+ if(!window.__resUP||!SG||!SN.some(function(s){return s.n===SG}))SG=(SN.filter(function(s){return !s.cur}).sort(function(a,b){return b.ts-a.ts})[0]||SN[0]).n;
  $('ress').innerHTML='<b>라이브 옥션</b>'+SN.map(function(s){return '<button type="button" data-sg="'+e(s.n)+'" class="'+(s.n===SG?'on':'')+'">'+(s.cur?'지금 선택 ':md(s.d)+' 경매 ')+f(s.ps.length)+'대</button>'}).join('');
  var S=SN.filter(function(s){return s.n===SG})[0],P=S.ps.map(function(x){return x[0]}),v=function(p){return rv(p)},so=P.filter(function(p){return v(p)==='sold'}),un=P.filter(function(p){return v(p)==='no'}),no=P.length-so.length-un.length;
  $('resk').innerHTML=[['올린 차량',P.length,'대'],['판매',so.length,'대'],['유찰',un.length,'대'],['판매율',so.length+un.length===P.length?(so.length/P.length*100).toFixed(1):'-',so.length+un.length===P.length?'%':'']].map(function(x){return '<div><span>'+x[0]+'</span><b>'+(typeof x[1]==='number'?f(x[1]):x[1])+'<small>'+x[2]+'</small></b></div>'}).join('');
@@ -209,7 +209,7 @@ function keep(){var R=window.__selR||{},C=window.__selC,A=window.__selAct||funct
  $('kdb').innerHTML=L.filter(function(d){return KD==='all'||KD===d}).map(function(d){return '<h2 class="kdt">'+dw(d)+' 종료 라이브 옥션 · 유찰 '+f(G[d].length)+'대</h2><div class="tw"><table class="nosel"><thead><tr><th class="sel">선택</th><th>번호</th><th>모델명</th><th>차량번호</th><th>연식</th><th class="r">주행거리</th><th>사고 유무</th><th>출처</th><th class="r">기준가</th><th class="r">다음 스타팅 프라이스(96%)</th><th class="r">수출 낙찰가 중앙값</th></tr></thead><tbody>'+G[d].sort(function(x,y){return x<y?-1:1}).map(function(p,i){var c=C(p)||{},n=window.__c96(p),on=A(p),q=c.rt?null:c.st;return '<tr data-p="'+e(p)+'" class="'+(on?'on':'')+'"><td class="sel" data-l="선택"><input type="checkbox" data-p="'+e(p)+'"'+(on?' checked':'')+' aria-label="'+e(p)+' 선택 차량에 넣기"></td><td data-l="번호">'+(i+1)+'</td>'+nm(p,c)+cells(n).replace(/(data-l="스타팅 프라이스" class="r"><b>[^<]*<\/b>)/,'$1'+(q!=null?'<small>지난 경매 '+f(q)+'만원</small>':'')).replace('data-l="스타팅 프라이스"','data-l="다음 스타팅 프라이스(96%)"')+'</tr>'}).join('')+'</tbody></table></div>'}).join('')}
 document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('[data-kd]');if(b){KD=b.dataset.kd;keep()}});
 addEventListener('kaisel',draw);document.addEventListener('click',function(ev){var t=ev.target.closest&&ev.target.closest('[data-sg],[data-rp],#resall,#resed');if(!t)return;
- if(t.dataset.sg){SG=t.dataset.sg;ED=0;return draw()}
+ if(t.dataset.sg){window.__resUP=1;SG=t.dataset.sg;ED=0;return draw()}
  if(t.id==='resed'){ED=ED?0:1;return draw()}
  if(t.id==='resall'){var L=JSON.parse(t.dataset.ps||'[]');if(!confirm('결과를 적지 않은 '+L.length+'대를 모두 유찰로 기록할까요? 유찰 보관 재고로 옮겨집니다.'))return;return window.__selRes(L,'no',SG)}
  var R=window.__selR||{},p=t.dataset.rp,c=rv(p);if(c===t.dataset.rv)return;window.__selRes([p],t.dataset.rv,SG)});draw()})();</script><script>(function(){
