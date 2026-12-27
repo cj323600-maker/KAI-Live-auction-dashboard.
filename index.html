@@ -177,7 +177,9 @@ function act(p){return !!M[p]&&(RS[p]&&RS[p].v?M[p].ts>RS[p].ts:!(EXS[p]&&M[p].d
 function keys(){return Object.keys(M).filter(act).sort(function(a,b){return M[a].d<M[b].d?-1:M[a].d>M[b].d?1:(a<b?-1:1)})}
 var tt;function toast(t){var e=document.getElementById('seltoast');e.textContent=t;e.style.display='block';e.classList.remove('up');void e.offsetWidth;e.classList.add('up');clearTimeout(tt);tt=setTimeout(function(){e.style.display='none'},2200)}
 function st(){var e=document.getElementById('selst'),q=qget().length;if(q){e.className='off';e.textContent='공용 목록에 아직 못 올린 기록 '+q+'건 · 20초마다 자동으로 다시 보내는 중';return}e.className=(wOk||live||pOk)?'on':'off';e.textContent=wOk?'공용 목록 · 저장소 연결됨(15초마다 갱신)':live?'공용 목록 · 실시간 연결됨':(pOk?'공용 목록 · 15초마다 갱신':(arcOk?'공용 목록 · 실시간 연결 끊김(보관분만 표시)':'공용 목록 연결 중'))}
-function send(p,on,d,c){var e={n:rid(),t:'sel',p:p,on:on?1:0,d:d,ts:Date.now()/1000};if(on)e.c=c||{};add(e);rebuild();
+/* 2026-12-27: 다시 보내는 동안 새로 못 올린 기록이 함께 지워지던 것 → 보낸 번호만 뺌. 같은 차의 이전 선택 · 해제는 새 것으로 바꿈 */
+function qdel(f){try{localStorage.setItem('kai_sel_q',JSON.stringify(qget().filter(function(b){return !f(b)})))}catch(x){}}
+function send(p,on,d,c){qdel(function(b){return b.t==='sel'&&b.p===p});var e={n:rid(),t:'sel',p:p,on:on?1:0,d:d,ts:Date.now()/1000};if(on)e.c=c||{};add(e);rebuild();
   var b={n:e.n,t:'sel',p:p,on:e.on,d:d};if(on)b.c=e.c;
   return post(b).then(function(){return true},function(){qadd(b);toast('공용 목록에 아직 올리지 못했습니다(중계 서버 혼잡). 이 브라우저에 보관했다가 20초마다 자동으로 다시 보냅니다.');st();return false})}
 /* 2026-12-10: 올리지 못한 기록은 이 브라우저(kai_sel_q)에 쌓아 두고 다음에 열 때 다시 올림 */
@@ -187,7 +189,7 @@ function getW(ch){return fetch(RLY+'?ch='+ch+'&since=0&_='+Date.now()).then(func
 function post(b){return putW('kai_sel',b).catch(function(){return fetch('https://ntfy.sh/'+NT,{method:'POST',body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw 0})})}
 function qget(){try{return JSON.parse(localStorage.getItem('kai_sel_q')||'[]')}catch(x){return[]}}
 function qadd(b){try{var q=qget();q.push(b);localStorage.setItem('kai_sel_q',JSON.stringify(q))}catch(x){}}
-var qbusy=0;function qflush(){var q=qget();if(!q.length||qbusy)return;qbusy=1;var i=0;(function nx(){if(i>=q.length){localStorage.setItem('kai_sel_q','[]');qbusy=0;st();return}post(q[i]).then(function(){i++;localStorage.setItem('kai_sel_q',JSON.stringify(q.slice(i)));st();setTimeout(nx,1500)},function(){qbusy=0;st()})})()}
+var qbusy=0;function qflush(){var q=qget();if(!q.length||qbusy)return;qbusy=1;(function nx(){q=qget();if(!q.length){qbusy=0;st();return}var z=q[0];post(z).then(function(){qdel(function(b){return b.n===z.n});st();setTimeout(nx,1500)},function(){qbusy=0;st()})})()}
 /* 2026-12-17: 중계 서버(ntfy) 혼잡(429)으로 저장 · 해제가 빠진 일이 있어 20초마다 다시 보냄. 열 때는 보관 중인 기록을 화면에 먼저 반영 */
 setInterval(qflush,2e4);
 document.querySelectorAll('.pn table').forEach(function(t){
