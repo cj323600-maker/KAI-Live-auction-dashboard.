@@ -411,7 +411,7 @@ function fit(){if(innerWidth<761){document.querySelectorAll('.pn table').forEach
   document.querySelectorAll('.pn table').forEach(function(t){if(!t.offsetParent)return;var w=t.closest('.tw')||t.parentNode;t.style.zoom='';var cw=w.clientWidth,tw=t.scrollWidth;if(tw>cw+1)t.style.zoom=Math.max(.72,Math.floor(cw/tw*0.985*1000)/1000)})}
 /* 2026-12-17 사용자 지시("많이 사 간 나라까지 쭉 나오게 배율 조정, 왼쪽 메뉴 때문에 좁아짐"): 표가 칸보다 넓으면 그 표만 줄여 한 화면에 들어오게(최소 72%) */
 window.__kaiFit=fit;addEventListener('resize',fit);document.addEventListener('change',function(e){if(e.target&&e.target.name==='t')setTimeout(fit,30)});
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){all();fit()});else{all();fit()}setTimeout(function(){all();fit()},3000);setTimeout(fit,800)})();</script><script>(function(){var B=document.querySelector('table.bt');if(!B)return;
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){all();fit()});else{all();fit()}setTimeout(function(){all();fit()},3000);setTimeout(fit,800);/* 2026-12-27 글꼴을 다 받은 뒤 폭을 다시 잼(받기 전에 재면 실제 글꼴에서 표가 카드 밖으로 나감) */if(document.fonts&&document.fonts.addEventListener){var ft=0;document.fonts.addEventListener('loadingdone',function(){clearTimeout(ft);ft=setTimeout(fit,60)})}})();</script><script>(function(){var B=document.querySelector('table.bt');if(!B)return;
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.cob,.gol,.bmo');if(!b)return;
  if(b.classList.contains('bmo')){var r=b.closest('tr'),o=r.classList.toggle('op');b.setAttribute('aria-expanded',o?'true':'false');return}
  document.querySelectorAll('.cc.on').forEach(function(c){c.classList.remove('on')});if(b.classList.contains('cob'))b.closest('.cc').classList.add('on');
